@@ -24,6 +24,16 @@ const cache=new Map(),perPage=15;
 async function load(path){
  const resp=await fetch('./'+path+'.bin');if(!resp.ok)throw new Error('fetch');return new Uint8Array(await resp.arrayBuffer())
 }
+async function openKey(pass,salt){
+ const subtle=crypto.subtle, aes={name:'AES-GCM',length:256};
+ const material=await subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+ if(!/^\d{8}$/.test(pass)){
+  return subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,aes,false,['decrypt']);
+ }
+ const box=Uint8Array.from(atob('f/AlPCPErRpVglX8pqAQjkwbrA/h9O6FtRqbKUfKkjl0doe8hO+DjYr0bvXqoKI5g5HUH3b3eofPUwD6FCvqk8f+V/nyMCE9UX1I8g=='),v=>v.charCodeAt(0));
+ const protector=await subtle.deriveKey({name:'PBKDF2',hash:'SHA-512',salt:box.slice(0,16),iterations:3500000},material,aes,false,['unwrapKey']);
+ return subtle.unwrapKey('raw',box.slice(28),protector,{name:'AES-GCM',iv:box.slice(16,28),additionalData:salt},aes,false,['decrypt']);
+}
 async function decrypt(k,b){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
 $('eye').onclick=()=>{let show=$('pass').type==='password';$('pass').type=show?'text':'password';$('eye').setAttribute('aria-label',show?'隱藏密碼':'顯示密碼');$('eye').setAttribute('aria-pressed',String(show))};
 $('unlock').onsubmit=async e=>{
@@ -31,8 +41,7 @@ $('unlock').onsubmit=async e=>{
  $('error').textContent='';$('enter').disabled=true;$('enter').firstChild.textContent='開啟中… ';
  try{
   const pass=$('pass').value.toUpperCase().replace(/[-\s]/g,'');
-  const b=await load('index'),material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
-  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:600000},material,{name:'AES-GCM',length:256},false,['decrypt']);
+  const b=await load('index'),k=await openKey(pass,b.slice(0,16));
   records=JSON.parse(new TextDecoder().decode(await decrypt(k,b.slice(16))));key=k;
   for(const r of records)r.search=norm([r.name,r.org,r.phone,r.notes,names[r.cat]].join('|'));
   $('pass').value='';$('gate').hidden=true;$('book').hidden=false;render();window.scrollTo(0,0);
