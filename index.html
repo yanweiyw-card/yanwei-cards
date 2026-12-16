@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#251861"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>彥韋機構名片系統</title><link rel="icon" href="logo.png"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body>
+<main id="gate">
+<section class="entry">
+<div class="art" aria-hidden="true"><div class="mesh"></div><div class="glow"></div>
+<div class="card back"></div><div class="card front"><img src="logo.png" alt=""><div class="rules"></div></div>
+<div class="caption">YAN WEI <i></i> CONTACTS</div></div>
+<form id="unlock">
+<img src="logo.png" class="mark" alt="YAN WEI">
+<h1>彥韋機構名片系統</h1><p>輸入分享密碼，查詢聯絡資料與名片。</p>
+<label for="pass">分享密碼</label>
+<div class="input"><span data-icon="lock"></span><input id="pass" type="password" required autocomplete="off" spellcheck="false" placeholder="請輸入密碼" maxlength="100"><button type="button" id="eye" aria-label="顯示密碼" data-icon="eye"></button></div>
+<button class="primary" id="enter" type="submit">開啟名片簿 <span data-icon="arrow"></span></button>
+<div id="error" role="alert"></div><small><span data-icon="shield"></span> 名片資料已加密，僅供受邀者使用</small>
+<noscript>請開啟 JavaScript 後再使用。</noscript>
+</form></section></main>
+<div id="book" hidden>
+<header><div class="wrap"><img src="logo.png" alt="YAN WEI"><strong>彥韋機構名片系統</strong><button id="exit"><span data-icon="lock"></span>鎖定</button></div></header>
+<main class="wrap layout">
+<aside><div class="kicker">名片分類</div><nav aria-label="名片分類"></nav></aside>
+<section class="content">
+<div class="title"><h2>全部名片</h2><span id="total"></span>
+<select id="sort" aria-label="排序"><option value="new">最新加入</option><option value="name">姓名筆畫</option><option value="org">公司名稱</option><option value="old">最早加入</option></select></div>
+<div class="input search"><span data-icon="search"></span><input id="q" type="search" placeholder="搜尋姓名、電話、公司、職稱或備註" aria-label="搜尋名片" autocomplete="off"><kbd>/</kbd></div>
+<div class="line"><div id="result" role="status"></div><button id="clear" hidden>清除搜尋</button></div>
+<div id="list"></div><div id="pages" aria-label="分頁"></div>
+</section></main></div>
+<dialog id="detail" aria-labelledby="person"><div class="dialogbar"><span id="tag"></span><button class="close" data-icon="x" aria-label="關閉"></button></div>
+<div class="inside"><h2 id="person"></h2><p id="org"></p>
+<div id="photos"><button id="zoom" aria-label="放大名片"><img id="photo" hidden alt="名片"><span id="loading"></span></button><div id="faces"></div></div>
+<div class="field" id="telbox"><div class="kicker">聯絡方式</div><div id="phone"></div></div>
+<div class="field" id="notebox"><div class="kicker">備註</div><div id="notes"></div></div>
+<div class="actions"><button id="copy"><span data-icon="copy"></span>複製資料</button><button id="vcf" class="primary"><span data-icon="save"></span>儲存聯絡人</button></div></div></dialog>
+<dialog id="large" aria-label="名片大圖"><button class="close" data-icon="x" aria-label="關閉大圖"></button><img id="full" alt="名片大圖"></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
