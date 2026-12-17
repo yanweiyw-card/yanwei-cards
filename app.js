@@ -22,7 +22,7 @@ const fmt=n=>n.toLocaleString('en-US');
 let records=[],visible=[],key,cat=5,page=1,current,photoUrl,generation=0,notifyTimer;
 const cache=new Map(),perPage=15;
 async function load(path){
- const resp=await fetch('./'+path+'.bin');if(!resp.ok)throw new Error('fetch');return new Uint8Array(await resp.arrayBuffer())
+ const resp=await fetch('./'+path+'.bin'+(path==='index'?'?v='+document.querySelector('time.updated').dateTime.replace(/\D/g,'').slice(0,12):''));if(!resp.ok)throw new Error('fetch');return new Uint8Array(await resp.arrayBuffer())
 }
 async function openKey(pass,salt){
  const subtle=crypto.subtle, aes={name:'AES-GCM',length:256};
