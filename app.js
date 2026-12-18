@@ -82,12 +82,10 @@ function displayDate(date){
 function recordedDetails(r){
  const block=document.createDocumentFragment();
  block.append(displayDate(r.collected));
- if(!r.collected&&r.earliest){
+ if(r.earliest){
   const earlier=node('span','collection-date version-date');
-  const when=node('time','',dateLabel(r.earliest));
-  when.dateTime=r.earliest;
-  earlier.append(node('span','','最早查到的版本'),when);
-  earlier.title='依 18 份歷史名片檔的檔名日期比對，實際收錄日可能更早。';
+  earlier.append(node('span','','日期依據'),node('span','','最早查到的版本'));
+  earlier.title='依名片最早出現的檔案日期補填，實際收錄時間可能更早。';
   block.append(earlier);
  }
  return block;
