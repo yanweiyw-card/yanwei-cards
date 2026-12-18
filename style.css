@@ -33,3 +33,16 @@ form .updated{margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
 header .updated{margin-top:2px}
 @media(max-width:500px){header .updated{font-size:11px;letter-spacing:0}header .updated span{display:none}header .wrap{gap:8px;width:94%}#exit{flex-shrink:0}form .updated{font-size:12px}header strong{font-size:clamp(14px,4.5vw,16px)}}
 @media(max-width:350px){header img{width:31px}form .updated span{display:none}}
+
+.collection-date{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:7px;font-size:12px;font-weight:400;line-height:1.6;letter-spacing:0;color:#666f87;font-variant-numeric:tabular-nums}
+.collection-date time{color:#39445f;white-space:nowrap}
+.contact-summary{min-width:0}
+.contact-summary .collection-date{margin-top:3px}
+#recorded .collection-date{margin-top:10px;font-size:14px;column-gap:10px}
+#recorded time{font-weight:600}
+#recorded .version-date{margin-top:3px}
+#recorded .version-date time{font-weight:500}
+#recorded .collection-date>span:first-child{min-width:7em}
+@media(min-width:681px){.row{grid-template-columns:46px minmax(84px,1fr) minmax(98px,1.9fr) minmax(175px,1.4fr) 82px 18px}}
+@media(min-width:681px) and (max-width:1060px){.row{grid-template-columns:42px minmax(70px,1fr) minmax(82px,1.8fr) minmax(175px,1.4fr) 77px 16px}}
+@media(max-width:680px){.contact-summary{grid-area:3/2/4/4}.contact-summary .collection-date{margin-top:2px}}

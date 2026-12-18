@@ -43,7 +43,7 @@ $('unlock').onsubmit=async e=>{
   const pass=$('pass').value.toUpperCase().replace(/[-\s]/g,'');
   const b=await load('index'),k=await openKey(pass,b.slice(0,16));
   records=JSON.parse(new TextDecoder().decode(await decrypt(k,b.slice(16))));key=k;
-  for(const r of records)r.search=norm([r.name,r.org,r.phone,r.notes,names[r.cat]].join('|'));
+  for(const r of records)r.search=norm([r.name,r.org,r.phone,r.notes,names[r.cat],dateTerms(r.collected),versionTerms(r.earliest)].join('|'));
   $('pass').value='';$('gate').hidden=true;$('book').hidden=false;render();window.scrollTo(0,0);
  }catch(err){$('error').textContent=err.name==='OperationError'?'分享密碼不正確，請再試一次。':'無法開啟名片簿，請檢查網路後重試。';$('pass').focus()}
  finally{$('enter').disabled=false;$('enter').firstChild.textContent='開啟名片簿 '}
@@ -66,6 +66,46 @@ function render(){
  $('clear').hidden=!$('q').value;
  showPage()
 }
+
+function dateLabel(date){
+ if(!date)return '未記錄';
+ const [y,m,d]=date.split('-');
+ return y+'年'+m+'月'+d+'日';
+}
+function displayDate(date){
+ const wrap=node('span','collection-date');
+ const value=node(date?'time':'span',date?'':'undated',dateLabel(date));
+ if(date)value.dateTime=date;
+ wrap.append(node('span','','收錄日期'),value);
+ return wrap;
+}
+function recordedDetails(r){
+ const block=document.createDocumentFragment();
+ block.append(displayDate(r.collected));
+ if(!r.collected&&r.earliest){
+  const earlier=node('span','collection-date version-date');
+  const when=node('time','',dateLabel(r.earliest));
+  when.dateTime=r.earliest;
+  earlier.append(node('span','','最早查到的版本'),when);
+  earlier.title='依 18 份歷史名片檔的檔名日期比對，實際收錄日可能更早。';
+  block.append(earlier);
+ }
+ return block;
+}
+function phoneAndDate(r){
+ const box=node('div','contact-summary');
+ box.append(node('div','number',r.phone.split('\n')[0]||'—'),displayDate(r.collected));
+ return box;
+}
+function versionTerms(date){
+ return date?dateTerms(date).replace('收錄日期','最早查到的版本'):'';
+}
+function dateTerms(date){
+ if(!date)return '收錄日期未記錄';
+ const [y,m,d]=date.split('-');
+ return ['收錄日期'+dateLabel(date),date,date.replaceAll('-','/'),y+'/'+Number(m)+'/'+Number(d),y+'年'+Number(m)+'月'+Number(d)+'日'].join('|');
+}
+
 function showPage(){
  const from=(page-1)*perPage,to=Math.min(from+perPage,visible.length),last=Math.ceil(visible.length/perPage);
  $('result').textContent=visible.length?'顯示 '+fmt(from+1)+'–'+fmt(to)+' 筆，共 '+fmt(visible.length)+' 筆':'沒有符合的名片';
@@ -74,7 +114,7 @@ function showPage(){
  for(const r of visible.slice(from,to)){
  const b=btn('',()=>openCard(r)),title=r.name||r.org.split('\n')[0]||'未列姓名';
  b.className='row';let parts=r.org.split('\n'),co=node('div','company');co.append(node('span','',r.name?parts.shift()||'未列單位':''),node('em','',parts.join(' ')));
- b.append(node('span','avatar c'+r.cat,Array.from(title)[0].toUpperCase()),node('b','name',title),co,node('div','number',r.phone.split('\n')[0]||'—'),node('span','tag c'+r.cat,names[r.cat]),icon('next'));$('list').append(b)
+ b.append(node('span','avatar c'+r.cat,Array.from(title)[0].toUpperCase()),node('b','name',title),co,phoneAndDate(r),node('span','tag c'+r.cat,names[r.cat]),icon('next'));$('list').append(b)
  }
  if(last<2)return;
  function pager(i,t){let b=btn(t?'':i,()=>{page=i;showPage();window.scrollTo(0,0)});if(t){b.append(icon(t));b.setAttribute('aria-label',t==='prev'?'上一頁':'下一頁')}else if(i===page)b.setAttribute('aria-current','page');b.disabled=i<1||i>last;$('pages').append(b)}
@@ -108,7 +148,7 @@ function contact(el,str){
  }el.append(str.slice(pos))
 }
 function openCard(r){
- current=r;$('person').textContent=r.name||'未列姓名';$('org').textContent=r.org;
+ current=r;$('person').textContent=r.name||'未列姓名';$('org').textContent=r.org;$('recorded').replaceChildren(recordedDetails(r));
  $('tag').className='tag c'+r.cat;$('tag').textContent=names[r.cat];
  $('telbox').hidden=!r.phone;$('notebox').hidden=!r.notes;contact($('phone'),r.phone);contact($('notes'),r.notes);
  $('photos').hidden=!r.images.length;$('faces').replaceChildren();$('faces').hidden=r.images.length<2;
