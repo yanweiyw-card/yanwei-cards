@@ -36,19 +36,121 @@ async function openKey(pass,salt){
 }
 async function decrypt(k,b){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}
 $('eye').onclick=()=>{let show=$('pass').type==='password';$('pass').type=show?'text':'password';$('eye').setAttribute('aria-label',show?'隱藏密碼':'顯示密碼');$('eye').setAttribute('aria-pressed',String(show))};
-$('unlock').onsubmit=async e=>{
- e.preventDefault();if($('enter').disabled)return;
- $('error').textContent='';$('enter').disabled=true;$('enter').firstChild.textContent='開啟中… ';
+// Store only a non-exportable Web Crypto key after successful decryption.
+const deviceStore='yanwei-cards:'+location.pathname.replace(/index\.html$/,'');
+const rememberPeriod=30*24*60*60*1000;
+let usingSaved=false;
+function deviceKey(action,entry){
+ return new Promise((resolve,reject)=>{
+  const opening=indexedDB.open(deviceStore,1);
+  let stopped=false,db;
+  const timeout=setTimeout(()=>fail(),5000);
+  function fail(){stopped=true;clearTimeout(timeout);db?.close();reject(new Error('storage'))}
+  opening.onupgradeneeded=()=>opening.result.createObjectStore('access');
+  opening.onerror=opening.onblocked=fail;
+  opening.onsuccess=()=>{
+   db=opening.result;
+   if(stopped){db.close();return}
+   try{
+    const tx=db.transaction('access',action==='read'?'readonly':'readwrite');
+    const store=tx.objectStore('access');
+    const request=action==='read'?store.get('book'):action==='save'?store.put(entry,'book'):store.delete('book');
+    tx.onabort=fail;
+    tx.oncomplete=()=>{clearTimeout(timeout);db.close();resolve(request.result)};
+   }catch{fail()}
+  }
+ });
+}
+function validDeviceKey(entry){
+ return entry?.key?.type==='secret'&&entry.key.extractable===false&&entry.key.algorithm.name==='AES-GCM'&&
+  Number.isFinite(entry.expires)&&entry.expires>Date.now()&&entry.expires<=Date.now()+rememberPeriod;
+}
+function showSaved(saved){
+ usingSaved=saved;
+ $('manual').hidden=saved;
+ $('saved').hidden=!saved;
+ $('pass').disabled=saved;
+ $('pass').required=!saved;
+ $('remember').checked=false;
+ $('intro').textContent=saved?'此瀏覽器已記住密碼，可直接開啟名片簿。':'輸入分享密碼，查詢聯絡資料與名片。';
+}
+function storageUnavailable(){
+ $('hint').dataset.unavailable='yes';
+ $('remember').checked=false;
+ $('remember').disabled=true;
+ $('hint').textContent='此瀏覽器無法記住密碼，仍可輸入密碼開啟。';
+}
+const cannotForget='無法清除記錄，請清除此網站的瀏覽資料。';
+async function forgetSaved(){
+ $('forget').disabled=true;
  try{
-  const pass=$('pass').value.toUpperCase().replace(/[-\s]/g,'');
-  const b=await load('index'),k=await openKey(pass,b.slice(0,16));
-  records=JSON.parse(new TextDecoder().decode(await decrypt(k,b.slice(16))));key=k;
-  for(const r of records)r.search=norm([r.name,r.org,r.phone,r.notes,names[r.cat],dateTerms(r.collected),versionTerms(r.earliest)].join('|'));
-  $('pass').value='';$('gate').hidden=true;$('book').hidden=false;render();window.scrollTo(0,0);
- }catch(err){$('error').textContent=err.name==='OperationError'?'分享密碼不正確，請再試一次。':'無法開啟名片簿，請檢查網路後重試。';$('pass').focus()}
- finally{$('enter').disabled=false;$('enter').firstChild.textContent='開啟名片簿 '}
+  await deviceKey('forget');
+  showSaved(false);
+  $('error').textContent='';
+  $('pass').focus();
+ }catch{$('error').textContent=cannotForget}
+ finally{$('forget').disabled=false}
+}
+$('forget').onclick=forgetSaved;
+async function checkDevice(){
+ $('enter').disabled=true;
+ try{
+  const entry=await deviceKey('read');
+  if(validDeviceKey(entry))showSaved(true);
+  else if(entry)await deviceKey('forget');
+ }catch{storageUnavailable()}
+ finally{$('enter').disabled=false}
+}
+checkDevice();
+$('unlock').onsubmit=async e=>{
+ e.preventDefault();
+ if($('enter').disabled||$('forget').disabled)return;
+ const saved=usingSaved,remember=$('remember').checked;
+ $('error').textContent='';
+ $('enter').disabled=$('forget').disabled=$('remember').disabled=true;
+ $('enter').firstChild.textContent='開啟中… ';
+ let warn=false;
+ try{
+  let k,entry;
+  if(saved){
+   try{entry=await deviceKey('read')}catch{showSaved(false);storageUnavailable();throw new Error('missing')}
+   if(!validDeviceKey(entry)){await forgetSaved();throw new Error('missing')}
+   k=entry.key;
+  }
+  const b=await load('index');
+  if(!saved)k=await openKey($('pass').value.toUpperCase().replace(/[-\s]/g,''),b.slice(0,16));
+  const decoded=JSON.parse(new TextDecoder().decode(await decrypt(k,b.slice(16))));
+  for(const r of decoded)r.search=norm([r.name,r.org,r.phone,r.notes,names[r.cat],dateTerms(r.collected),versionTerms(r.earliest)].join('|'));
+  if(remember&&!saved){
+   try{await deviceKey('save',{key:k,expires:Date.now()+rememberPeriod})}
+   catch{warn=true}
+  }
+  key=k;records=decoded;
+  $('pass').value='';$('gate').hidden=true;$('book').hidden=false;
+  $('storageWarning').hidden=!warn;
+  $('exit').title=(saved||remember)&&!warn?'鎖定並清除此瀏覽器記住的密碼':'鎖定';
+  render();window.scrollTo(0,0);
+ }catch(err){
+  const invalid=err.name==='OperationError'||err.name==='DataError';
+  if(saved&&invalid)await forgetSaved();
+  if(!$('error').textContent)$('error').textContent=saved&&(invalid||err.message==='missing')?'記住的密碼已失效，請重新輸入。':
+   invalid?'分享密碼不正確，請再試一次。':'無法開啟名片簿，請檢查網路後重試。';
+  if(!usingSaved)$('pass').focus()
+ }finally{
+  $('enter').disabled=$('forget').disabled=false;$('enter').firstChild.textContent='開啟名片簿 ';
+  $('remember').disabled=$('hint').dataset.unavailable==='yes';
+ }
 };
-$('exit').onclick=()=>{key=null;records=[];visible=[];cache.clear();$('list').replaceChildren();$('q').value='';$('book').hidden=true;location.reload()};
+$('exit').onclick=async()=>{
+ key=null;records=[];visible=[];cache.clear();freePhoto();current=null;
+ $('list').replaceChildren();$('q').value='';$('book').hidden=true;
+ $('gate').hidden=false;showSaved(false);$('enter').disabled=true;
+ $('pass').value='';$('pass').type='password';$('eye').setAttribute('aria-label','顯示密碼');$('eye').setAttribute('aria-pressed','false');
+ $('person').textContent=$('org').textContent=$('phone').textContent=$('notes').textContent='';
+ try{await deviceKey('forget');location.reload()}
+ catch{$('error').textContent=cannotForget;$('enter').disabled=false}
+};
+
 function render(){
  const terms=$('q').value.trim().split(/\s+/).map(norm).filter(Boolean);
  const found=records.filter(r=>terms.every(t=>r.search.includes(t)));
